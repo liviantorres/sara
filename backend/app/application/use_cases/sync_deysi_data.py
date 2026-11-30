@@ -49,13 +49,7 @@ class SyncDeysiDataUseCases:
     def _detectar_url_daisy(self) -> str:
         urls_candidatas = [
             os.getenv("DAISY_API_URL", ""),
-            "http://172.18.0.1:5000",
-            "http://172.18.0.2:5000",
-            "http://172.17.0.1:5000",
             "http://daisy_app:5000",
-            "http://host.docker.internal:5000",
-            "http://localhost:5000",
-            "http://127.0.0.1:5000",
         ]
         for url in [u for u in urls_candidatas if u]:
             try:

@@ -48,7 +48,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("@App:token");
     localStorage.removeItem("@App:refresh")
     delete api.defaults.headers.common["Authorization"];
-    window.location.href = "/";
+    window.location.href = "/sara/";
   };
 
   return (

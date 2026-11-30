@@ -8,7 +8,21 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  base: '/sara/',
+  cacheDir: '/tmp/.vite',
   server: {
+    host: '0.0.0.0',
+    port: 5173,
+    proxy: {
+      '/sara/api': {
+        target: 'http://backend:8000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/sara/, ''),
+      },
+    },
+    allowedHosts: [
+      'enginelab.ufc.br',
+    ],
     watch: {
       usePolling: true, 
     },

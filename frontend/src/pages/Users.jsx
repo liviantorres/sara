@@ -3,7 +3,7 @@ import PageHeader from "../components/PageHeader";
 import {
     UserPlus,
     ShieldCheck,
-    KeyRound,
+    Pencil,
     Trash2,
     CheckCircle,
     AlertCircle,
@@ -27,10 +27,12 @@ export default function Users() {
     const [salvando, setSalvando] = useState(false);
     const [feedbackForm, setFeedbackForm] = useState({ tipo: "", texto: "" });
 
-    // Redefinição de senha 
-    const [usuarioRedefinindo, setUsuarioRedefinindo] = useState(null);
-    const [novaSenha, setNovaSenha] = useState("");
-    const [salvandoSenha, setSalvandoSenha] = useState(false);
+    // Edição inline de usuário
+    const [usuarioEditando, setUsuarioEditando] = useState(null);
+    const [editNome, setEditNome] = useState("");
+    const [editPapel, setEditPapel] = useState("coordenacao");
+    const [editSenha, setEditSenha] = useState("");
+    const [salvandoEdicao, setSalvandoEdicao] = useState(false);
     const [feedbackLista, setFeedbackLista] = useState({ tipo: "", texto: "" });
 
     const carregarUsuarios = async () => {
@@ -91,9 +93,30 @@ export default function Users() {
         }
     };
 
-    const handleSalvarNovaSenha = async (usuarioId) => {
+    const abrirEdicao = (u) => {
+        if (usuarioEditando === u.id) {
+            setUsuarioEditando(null);
+            return;
+        }
         setFeedbackLista({ tipo: "", texto: "" });
-        if (novaSenha.trim().length < 6) {
+        setUsuarioEditando(u.id);
+        setEditNome(u.nome || "");
+        setEditPapel(u.papel || "coordenacao");
+        setEditSenha("");
+    };
+
+    const handleSalvarEdicao = async (u, ehContaAtual) => {
+        setFeedbackLista({ tipo: "", texto: "" });
+
+        if (!editNome.trim()) {
+            setFeedbackLista({
+                tipo: "error",
+                texto: "O nome do usuário não pode ficar vazio.",
+            });
+            return;
+        }
+
+        if (editSenha.trim() && editSenha.trim().length < 6) {
             setFeedbackLista({
                 tipo: "error",
                 texto: "A nova senha deve ter pelo menos 6 caracteres.",
@@ -101,25 +124,42 @@ export default function Users() {
             return;
         }
 
-        setSalvandoSenha(true);
+        const payload = {
+            nome: editNome.trim(),
+        };
+
+        if (!ehContaAtual) {
+            payload.papel = editPapel;
+        }
+
+        if (editSenha.trim()) {
+            payload.nova_senha = editSenha.trim();
+        }
+
+        setSalvandoEdicao(true);
         try {
             const { data } = await api.patch(
-                `/api/auth/usuarios/${usuarioId}/senha`,
-                { nova_senha: novaSenha.trim() }
+                `/api/auth/usuarios/${u.id}`,
+                payload
             );
-            setFeedbackLista({ tipo: "success", texto: data.mensagem });
-            setUsuarioRedefinindo(null);
-            setNovaSenha("");
+            setFeedbackLista({
+                tipo: "success",
+                texto:
+                    data?.mensagem ||
+                    `Dados de "${editNome.trim()}" atualizados com sucesso.`,
+            });
+            setUsuarioEditando(null);
+            setEditSenha("");
             carregarUsuarios();
         } catch (error) {
             setFeedbackLista({
                 tipo: "error",
                 texto:
                     error.response?.data?.detail ||
-                    "Erro ao redefinir a senha.",
+                    "Erro ao atualizar os dados do usuário.",
             });
         } finally {
-            setSalvandoSenha(false);
+            setSalvandoEdicao(false);
         }
     };
 
@@ -139,6 +179,9 @@ export default function Users() {
                 tipo: "success",
                 texto: `Acesso de "${u.nome}" removido com sucesso.`,
             });
+            if (usuarioEditando === u.id) {
+                setUsuarioEditando(null);
+            }
             carregarUsuarios();
         } catch (error) {
             setFeedbackLista({
@@ -152,6 +195,9 @@ export default function Users() {
 
     const inputClass =
         "mt-1.5 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#1D4ED8] focus:outline-none";
+
+    const editInputClass =
+        "mt-1 w-full rounded border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-[#1D4ED8] focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500";
 
     return (
         <div className="min-h-screen font-figtree">
@@ -315,7 +361,7 @@ export default function Users() {
                             </h2>
                         </div>
                         <p className="mt-1 text-sm text-gray-500">
-                            Consulte os usuários ativos, altere senhas ou revogue permissões de acesso.
+                            Consulte os usuários ativos, edite perfis e credenciais ou revogue permissões de acesso.
                         </p>
 
                         {feedbackLista.texto && (
@@ -338,7 +384,7 @@ export default function Users() {
                         )}
                     </div>
 
-                    <div className="flex-1 divide-y divide-gray-100 overflow-y-auto max-h-[520px]">
+                    <div className="max-h-[520px] flex-1 divide-y divide-gray-100 overflow-y-auto">
                         {carregandoLista ? (
                             <div className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500">
                                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#1D4ED8]" />
@@ -355,12 +401,15 @@ export default function Users() {
                                     u.email.toLowerCase() ===
                                         usuarioLogado.email.toLowerCase();
                                 const isAdminRole = u.papel === "dae";
-                                const editandoSenha = usuarioRedefinindo === u.id;
+                                const editando = usuarioEditando === u.id;
 
                                 return (
-                                    <div key={u.id} className="p-4 sm:px-6 transition-colors hover:bg-gray-50/60">
+                                    <div
+                                        key={u.id}
+                                        className="p-4 transition-colors hover:bg-gray-50/60 sm:px-6"
+                                    >
                                         <div className="flex flex-wrap items-center justify-between gap-3">
-                                            <div className="flex items-center gap-3 min-w-0">
+                                            <div className="flex min-w-0 items-center gap-3">
                                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#1D4ED8]/20 bg-[#F1F5F9] text-sm font-bold text-[#1D4ED8]">
                                                     {u.nome?.charAt(0).toUpperCase() || "U"}
                                                 </div>
@@ -377,7 +426,9 @@ export default function Users() {
                                                                     : "border border-blue-200 bg-blue-50 text-[#1D4ED8]"
                                                             }`}
                                                         >
-                                                            {isAdminRole ? "Administrador" : "Consulta Acadêmica"}
+                                                            {isAdminRole
+                                                                ? "Administrador"
+                                                                : "Consulta Acadêmica"}
                                                         </span>
                                                         {ehContaAtual && (
                                                             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
@@ -394,17 +445,16 @@ export default function Users() {
                                             <div className="flex items-center gap-2">
                                                 <button
                                                     type="button"
-                                                    onClick={() => {
-                                                        setUsuarioRedefinindo(
-                                                            editandoSenha ? null : u.id
-                                                        );
-                                                        setNovaSenha("");
-                                                    }}
-                                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
-                                                    title="Redefinir senha deste usuário"
+                                                    onClick={() => abrirEdicao(u)}
+                                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                                        editando
+                                                            ? "border-[#1D4ED8] bg-[#1D4ED8]/5 text-[#1D4ED8]"
+                                                            : "border-gray-200 bg-white text-gray-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                                                    }`}
+                                                    title="Editar dados deste usuário"
                                                 >
-                                                    <KeyRound size={13} />
-                                                    Nova senha
+                                                    <Pencil size={13} />
+                                                    Editar
                                                 </button>
 
                                                 <button
@@ -423,33 +473,92 @@ export default function Users() {
                                             </div>
                                         </div>
 
-                                        {editandoSenha && (
-                                            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-blue-100 bg-[#F1F5F9]/70 p-2.5">
-                                                <input
-                                                    type="password"
-                                                    value={novaSenha}
-                                                    onChange={(e) => setNovaSenha(e.target.value)}
-                                                    placeholder="Digite a nova senha (mín. 6 caracteres)"
-                                                    className="flex-1 min-w-[200px] rounded border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-[#1D4ED8] focus:outline-none"
-                                                />
-                                                <button
-                                                    type="button"
-                                                    disabled={salvandoSenha || novaSenha.trim().length < 6}
-                                                    onClick={() => handleSalvarNovaSenha(u.id)}
-                                                    className="cursor-pointer rounded bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
-                                                >
-                                                    {salvandoSenha ? "Salvando..." : "Salvar senha"}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setUsuarioRedefinindo(null);
-                                                        setNovaSenha("");
-                                                    }}
-                                                    className="cursor-pointer rounded border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
-                                                >
-                                                    Cancelar
-                                                </button>
+                                        {editando && (
+                                            <div className="mt-3 space-y-3 rounded-md border border-blue-100 bg-[#F1F5F9]/70 p-3.5">
+                                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                    <div>
+                                                        <label className="block text-[11px] font-semibold text-gray-700">
+                                                            Nome
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            value={editNome}
+                                                            onChange={(e) => setEditNome(e.target.value)}
+                                                            placeholder="Nome do usuário"
+                                                            className={editInputClass}
+                                                        />
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="block text-[11px] font-semibold text-gray-700">
+                                                            Perfil de permissão
+                                                        </label>
+                                                        <select
+                                                            value={editPapel}
+                                                            disabled={ehContaAtual}
+                                                            onChange={(e) => setEditPapel(e.target.value)}
+                                                            title={
+                                                                ehContaAtual
+                                                                    ? "Você não pode alterar seu próprio perfil"
+                                                                    : "Alterar perfil de permissão"
+                                                            }
+                                                            className={editInputClass}
+                                                        >
+                                                            <option value="coordenacao">
+                                                                Consulta Acadêmica
+                                                            </option>
+                                                            <option value="dae">
+                                                                Administrador
+                                                            </option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-gray-700">
+                                                        Nova senha{" "}
+                                                        <span className="font-normal text-gray-500">
+                                                            (opcional — deixe em branco para manter a atual)
+                                                        </span>
+                                                    </label>
+                                                    <input
+                                                        type="password"
+                                                        value={editSenha}
+                                                        onChange={(e) => setEditSenha(e.target.value)}
+                                                        placeholder="Mínimo de 6 caracteres"
+                                                        className={editInputClass}
+                                                    />
+                                                </div>
+
+                                                <div className="flex items-center justify-end gap-2 pt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setUsuarioEditando(null);
+                                                            setEditSenha("");
+                                                        }}
+                                                        className="cursor-pointer rounded border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                                                    >
+                                                        Cancelar
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            salvandoEdicao ||
+                                                            !editNome.trim() ||
+                                                            (editSenha.trim().length > 0 &&
+                                                                editSenha.trim().length < 6)
+                                                        }
+                                                        onClick={() =>
+                                                            handleSalvarEdicao(u, ehContaAtual)
+                                                        }
+                                                        className="cursor-pointer rounded bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-50"
+                                                    >
+                                                        {salvandoEdicao
+                                                            ? "Salvando..."
+                                                            : "Salvar alterações"}
+                                                    </button>
+                                                </div>
                                             </div>
                                         )}
                                     </div>

@@ -43,10 +43,10 @@ const DaeRoute = () => {
   return <Navigate to="/inicial" replace />;
 };
 
-export const appRoutes = createBrowserRouter([
+export const appRoutes = createBrowserRouter ([
 
-  { path: "/", element: <Login /> },
-  { path: "/recoverpassword", element: <RecoverPassword /> },
+  { path: "/sara", element: <Login /> },
+  { path: "/sara/recoverpassword", element: <RecoverPassword /> },
 
   {
     element: <ProtectedRoute />,
@@ -54,15 +54,15 @@ export const appRoutes = createBrowserRouter([
       {
         element: <MainLayout />,
         children: [
-          { path: "/inicial", element: <SuspenseWrapper><Dashboard /></SuspenseWrapper> },
-          { path: "/alunos", element: <SuspenseWrapper><Students /></SuspenseWrapper> },
-          { path: "/alunos/:matricula", element: <SuspenseWrapper><StudentProfile /></SuspenseWrapper> },
-          { path: "/disciplinas", element: <SuspenseWrapper><Disciplines /></SuspenseWrapper> },
+          { path: "/sara/inicial", element: <SuspenseWrapper><Dashboard /></SuspenseWrapper> },
+          { path: "/sara/alunos", element: <SuspenseWrapper><Students /></SuspenseWrapper> },
+          { path: "/sara/alunos/:matricula", element: <SuspenseWrapper><StudentProfile /></SuspenseWrapper> },
+          { path: "/sara/disciplinas", element: <SuspenseWrapper><Disciplines /></SuspenseWrapper> },
           {
             element: <DaeRoute />,
             children: [
-              { path: "/importacao", element: <SuspenseWrapper><DataImport /></SuspenseWrapper> },
-              { path: "/usuarios", element: <SuspenseWrapper><Users /></SuspenseWrapper> },
+              { path: "/sara/importacao", element: <SuspenseWrapper><DataImport /></SuspenseWrapper> },
+              { path: "/sara/usuarios", element: <SuspenseWrapper><Users /></SuspenseWrapper> },
             ]
           }
         ],
@@ -70,5 +70,8 @@ export const appRoutes = createBrowserRouter([
     ],
   },
 
-  { path: "*", element: <Navigate to="/" replace /> },
+  { path: "*", element: <Navigate to="/sara/" replace /> },
+  {
+    basename: "/sara",
+  }
 ]);

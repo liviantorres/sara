@@ -1,5 +1,11 @@
 from pydantic import BaseModel
 from typing import Optional
+from app.infrastructure.db.models.usuario_model import PapelUsuario
+
+class AtualizarUsuarioInput(BaseModel):
+    nome: Optional[str] = None
+    papel: Optional[PapelUsuario] = None
+    nova_senha: Optional[str] = None
 
 class RegistroUsuarioInput(BaseModel):
     nome: str
