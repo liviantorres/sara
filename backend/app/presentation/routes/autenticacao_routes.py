@@ -11,7 +11,8 @@ from app.application.dtos.autenticacao_dto import (
     LoginUsuarioInput,
     TokenOutput,
     RefreshTokenInput,
-    SolicitarRecuperacaoInput
+    SolicitarRecuperacaoInput,
+    AtualizarUsuarioInput,
 )
 from app.infrastructure.db.models.usuario_model import UsuarioModel
 from app.infrastructure.security.security_service import (
@@ -54,26 +55,48 @@ def registrar(payload: RegistroUsuarioInput, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-@router.patch("/usuarios/{usuario_id}/senha", dependencies=[Depends(require_dae)])
-def redefinir_senha_usuario(
+@router.patch("/usuarios/{usuario_id}", dependencies=[Depends(require_dae)])
+def atualizar_usuario(
     usuario_id: int,
-    payload: RedefinirSenhaInput,
+    payload: AtualizarUsuarioInput,
+    usuario_logado: UsuarioModel = Depends(require_dae),
     db: Session = Depends(get_db),
 ):
-    if not payload.nova_senha or len(payload.nova_senha.strip()) < 6:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A nova senha deve ter pelo menos 6 caracteres.",
-        )
-
     usuario = db.query(UsuarioModel).filter_by(id=usuario_id).first()
     if not usuario:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuário não encontrado.",
+        )
 
-    usuario.senha_hash = hash_password(payload.nova_senha.strip())
-    usuario.solicitou_recuperacao = False
+    if payload.nome is not None:
+        nome_limpo = payload.nome.strip()
+        if not nome_limpo:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="O nome não pode ficar vazio.",
+            )
+        usuario.nome = nome_limpo
+
+    if payload.papel is not None:
+        if usuario_logado.id == usuario_id and payload.papel != usuario.papel:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Você não pode alterar o seu próprio perfil de permissão.",
+            )
+        usuario.papel = payload.papel
+
+    if payload.nova_senha is not None and payload.nova_senha.strip() != "":
+        if len(payload.nova_senha.strip()) < 6:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A nova senha deve ter pelo menos 6 caracteres.",
+            )
+        usuario.senha_hash = hash_password(payload.nova_senha.strip())
+        usuario.solicitou_recuperacao = False
+
     db.commit()
-    return {"mensagem": f"Senha de {usuario.nome} redefinida com sucesso."}
+    return {"mensagem": f"Dados de {usuario.nome} atualizados com sucesso."}
 
 
 @router.delete("/usuarios/{usuario_id}", dependencies=[Depends(require_dae)])

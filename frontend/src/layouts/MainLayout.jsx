@@ -10,12 +10,12 @@ export default function MainLayout() {
   const location = useLocation();
 
   const pageTitles = {
-    "/inicial": "Página Inicial",
-    "/alunos": "Estudantes",
-    "/estudantes": "Estudantes",
-    "/disciplinas": "Disciplinas Gargalo",
-    "/importacao": "Importação de Dados",
-    "/usuarios": "Gestão de Usuários",
+    "/sara/inicial": "Página Inicial",
+    "/sara/alunos": "Estudantes",
+    "/sara/estudantes": "Estudantes",
+    "/sara/disciplinas": "Disciplinas Gargalo",
+    "/sara/importacao": "Importação de Dados",
+    "/sara/usuarios": "Gestão de Usuários",
   };
 
   const currentTitle = location.pathname.startsWith("/alunos/")

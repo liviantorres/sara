@@ -137,7 +137,7 @@ export default function StudentProfile() {
             <div className="font-figtree">
                 <button
                     type="button"
-                    onClick={() => navigate("/alunos")}
+                    onClick={() => navigate("/sara/alunos")}
                     className="mb-6 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-[#1D4ED8]"
                 >
                     <ArrowLeft size={16} />
@@ -161,7 +161,7 @@ export default function StudentProfile() {
 
                     <button
                         type="button"
-                        onClick={() => navigate("/alunos")}
+                        onClick={() => navigate("/sara/alunos")}
                         className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-[#1D4ED8] text-white rounded-md text-sm font-medium hover:bg-[#1E40AF] transition-colors cursor-pointer"
                     >
                         Voltar para a lista
@@ -374,7 +374,7 @@ export default function StudentProfile() {
             {/* Navegação */}
             <button
                 type="button"
-                onClick={() => navigate("/alunos")}
+                onClick={() => navigate("/sara/alunos")}
                 className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-[#1D4ED8]"
             >
                 <ArrowLeft size={16} />

@@ -289,7 +289,7 @@ export default function Students() {
                     type="button"
                     onClick={() =>
                         navigate(
-                            `/alunos/${aluno.matricula}`
+                            `/sara/alunos/${aluno.matricula}`
                         )
                     }
                     className="inline-flex cursor-pointer items-center justify-center rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#1D4ED8]"

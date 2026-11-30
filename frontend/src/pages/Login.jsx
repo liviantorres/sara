@@ -98,7 +98,7 @@ export default function Login() {
 
       if (token) {
         signIn(user, token, refreshToken);
-        navigate("/inicial");
+        navigate("/sara/inicial");
       }
     } catch (err) {
       console.error("Erro no login:", err);

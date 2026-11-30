@@ -10,13 +10,13 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   const isDae = user?.papel === "dae";
 
   const navItems = [
-    { label: "Dashboard", path: "/inicial", icon: Home },
-    { label: "Alunos", path: "/alunos", icon: Users },
-    { label: "Disciplinas", path: "/disciplinas", icon: BookOpen },
+    { label: "Dashboard", path: "/sara/inicial", icon: Home },
+    { label: "Alunos", path: "/sara/alunos", icon: Users },
+    { label: "Disciplinas", path: "/sara/disciplinas", icon: BookOpen },
     ...(isDae
       ? [
-        { label: "Importar Dados", path: "/importacao", icon: Database },
-        { label: "Usuários", path: "/usuarios", icon: UserCog },
+        { label: "Importar Dados", path: "/sara/importacao", icon: Database },
+        { label: "Usuários", path: "/sara/usuarios", icon: UserCog },
       ]
       : []),
   ];
