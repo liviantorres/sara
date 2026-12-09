@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { isRetidoPeloTempo } from "./retencao";
 
 
 export const exportarRankingDisciplinas = (tipo, materias, nomeCurso) => {
@@ -46,7 +47,10 @@ export const exportarRankingDisciplinas = (tipo, materias, nomeCurso) => {
     }
 };
 
-export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
+export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao, taxaTR1 = "0.0", taxaTR2 = "0.0") => {
+    const totalTR2 = dados?.total_retidos_tr2 || 0;
+    const totalTR1 = dados?.total_retidos_tr1 ?? Math.max((dados?.total_retidos || 0) - totalTR2, 0);
+
     if (!dados || dados.total_alunos === 0) return alert("Nenhum dado para exportar");
 
     if (tipo === 'csv') {
@@ -60,7 +64,17 @@ export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
     }
     else if (tipo === 'excel') {
         const workbook = XLSX.utils.book_new();
-        const resumo = [{ "Filtro": nomeCurso, "Alunos": dados.total_alunos, "Retidos": dados.total_retidos, "Taxa": `${taxaRetencao}%` }];
+        const resumo = [{
+            "Filtro": nomeCurso,
+            "Alunos": dados.total_alunos,
+            "Matriculados": dados.total_cursando,
+            "Retidos pelo tempo (TR1 + TR2)": dados.total_retidos,
+            "Taxa de retenção pelo tempo": `${taxaRetencao}%`,
+            "Alunos na TR1": totalTR1,
+            "TR1": `${taxaTR1}%`,
+            "Alunos na TR2": totalTR2,
+            "TR2": `${taxaTR2}%`,
+        }];
         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(resumo), "Resumo");
         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(dados.grafico), "Evolução Histórica");
         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(dados.grafico_semestres), "Por Semestre");
@@ -78,9 +92,10 @@ export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
         doc.text("Relatório Gerencial - Dashboard SARA", 14, 15);
         doc.setFontSize(11);
         doc.text(`Filtro: ${nomeCurso}`, 14, 22);
-        doc.text(`Total de Alunos: ${dados.total_alunos} | Retidos: ${dados.total_retidos} (${taxaRetencao}%)`, 14, 28);
+        doc.text(`Alunos: ${dados.total_alunos} | Matriculados: ${dados.total_cursando} | Retidos pelo tempo: ${dados.total_retidos} (${taxaRetencao}%)`, 14, 28);
+        doc.text(`TR1: ${totalTR1} (${taxaTR1}%) | TR2: ${totalTR2} (${taxaTR2}%)`, 14, 34);
 
-        let posY = 35;
+        let posY = 41;
         doc.text("Evolução Histórica de Retenção", 14, posY);
         autoTable(doc, {
             head: [['Ano', 'Total Ingressantes', 'Alunos Retidos']],
@@ -118,8 +133,7 @@ export const exportarAlunos = (tipo, dados, cursos) => {
     if (dados.length === 0) return alert("Nenhum dado para exportar!");
 
     const dadosRicos = dados.map(aluno => {
-        const limiteSemestres = [2, 4, 5].includes(Number(aluno.curso_id)) ? 10 : 8;
-        const isRetido = !aluno.formado && Number(aluno.semestre_atual) > limiteSemestres;
+        const isRetido = isRetidoPeloTempo(aluno, cursos);
         const situacao = aluno.formado ? "Formado" : isRetido ? "Retido" : "Fluxo regular";
 
         return {

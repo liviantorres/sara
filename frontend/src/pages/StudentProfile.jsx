@@ -32,12 +32,13 @@ import ChartContainer from "../components/ChartContainer";
 import DataTable from "../components/DataTable";
 import { SkeletonCard, SkeletonChart } from "../components/Skeleton";
 import { useCursos } from "../hooks/useCursos";
+import { classificarRetencao, isRetidoPeloTempo } from "../utils/retencao";
 
 const CORES = {
     azul: "#1D4ED8",
     vermelho: "#EF4444",
     verde: "#10B981",
-    
+
     texto: "#0B1B3F",
     borda: "#E2E8F0",
 };
@@ -229,20 +230,13 @@ export default function StudentProfile() {
             value: comReprovacao,
             color: CORES.vermelho,
         },
-        
+
     ].filter((item) => item.value > 0);
 
     const totalDisciplinas = historico.length;
 
-    const limiteSemestres = [2, 4, 5].includes(
-        Number(aluno.curso_id)
-    )
-        ? 10
-        : 8;
-
-    const isRetido =
-        !aluno.formado &&
-        Number(aluno.semestre_atual) > limiteSemestres;
+    const isRetido = isRetidoPeloTempo(aluno, cursos);
+    const faixaRetencao = classificarRetencao(aluno, cursos);
 
     let statusAcademico = "Fluxo regular";
     let corStatus = "text-[#1D4ED8]";
@@ -251,7 +245,7 @@ export default function StudentProfile() {
         statusAcademico = "Formado";
         corStatus = "text-[#10B981]";
     } else if (isRetido) {
-        statusAcademico = "Retido";
+        statusAcademico = `Retido (${faixaRetencao})`;
         corStatus = "text-[#EF4444]";
     }
 
@@ -430,13 +424,14 @@ export default function StudentProfile() {
 
                     <div>
                         <h3 className="text-sm font-semibold text-[#EF4444]">
-                            Aluno em situação de retenção
+                            Aluno em situação de retenção (pelo tempo)
                         </h3>
 
                         <p className="mt-1 text-sm leading-6 text-gray-700">
-                            O aluno ultrapassou o período
-                            regular previsto para conclusão
-                            do curso. Seu histórico registra{" "}
+                            {faixaRetencao === "TR2"
+                                ? "O aluno ultrapassou o prazo máximo de conclusão do curso (TR2). "
+                                : "O aluno ultrapassou o prazo padrão de conclusão do curso, mas ainda está dentro do prazo máximo (TR1). "}
+                            Seu histórico registra{" "}
                             <span className="font-medium">
                                 {totalReprovacoes} reprovações
                             </span>{" "}

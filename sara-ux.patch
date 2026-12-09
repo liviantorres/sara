@@ -1,0 +1,325 @@
+diff --git a/backend/app/infrastructure/repositories/aluno_repository.py b/backend/app/infrastructure/repositories/aluno_repository.py
+index a2b81b0..f93c28a 100644
+--- a/backend/app/infrastructure/repositories/aluno_repository.py
++++ b/backend/app/infrastructure/repositories/aluno_repository.py
+@@ -212,10 +212,10 @@ class AlunoRepository:
+                 })
+         alunos_ativos = q_cursando.all()
+         faixas_ira = {
+-            "IRA < 5.0": {"faixa": "IRA < 5.0", "regulares": 0, "retidos": 0},
+-            "5.0 a 6.9": {"faixa": "5.0 a 6.9", "regulares": 0, "retidos": 0},
+-            "7.0 a 7.9": {"faixa": "7.0 a 7.9", "regulares": 0, "retidos": 0},
+-            "IRA ≥ 8.0": {"faixa": "IRA ≥ 8.0", "regulares": 0, "retidos": 0},
++            "IRA < 5": {"faixa": "IRA < 5", "regulares": 0, "retidos": 0},
++            "5 ≤ IRA < 7": {"faixa": "5 ≤ IRA < 7", "regulares": 0, "retidos": 0},
++            "7 ≤ IRA < 8": {"faixa": "7 ≤ IRA < 8", "regulares": 0, "retidos": 0},
++            "IRA ≥ 8": {"faixa": "IRA ≥ 8", "regulares": 0, "retidos": 0},
+         }
+ 
+         for a in alunos_ativos:
+@@ -224,13 +224,13 @@ class AlunoRepository:
+             retido = (a.semestre_atual or 0) > limite_sem
+ 
+             if ira_val < 5.0:
+-                chave = "IRA < 5.0"
++                chave = "IRA < 5"
+             elif ira_val < 7.0:
+-                chave = "5.0 a 6.9"
++                chave = "5 ≤ IRA < 7"
+             elif ira_val < 8.0:
+-                chave = "7.0 a 7.9"
++                chave = "7 ≤ IRA < 8"
+             else:
+-                chave = "IRA ≥ 8.0"
++                chave = "IRA ≥ 8"
+ 
+             if retido:
+                 faixas_ira[chave]["retidos"] += 1
+diff --git a/frontend/src/components/ChartContainer.jsx b/frontend/src/components/ChartContainer.jsx
+index 7d3e314..cab9763 100644
+--- a/frontend/src/components/ChartContainer.jsx
++++ b/frontend/src/components/ChartContainer.jsx
+@@ -1,6 +1,7 @@
+ 
+ import React from "react";
+ import { ResponsiveContainer } from "recharts";
++import InfoTip from "./InfoTip";
+ 
+ export default function ChartContainer({
+     title,
+@@ -8,13 +9,17 @@ export default function ChartContainer({
+     children,
+     height = 300,
+     emptyState = null,
++    info,
+ }) {
+     return (
+         <section className="h-full rounded-md border border-gray-200 bg-white">
+             <div className="px-5 pt-5">
+-                <h3 className="text-[18px] font-semibold tracking-tight text-gray-900">
+-                    {title}
+-                </h3>
++                <div className="flex items-center gap-2">
++                    <h3 className="text-[18px] font-semibold tracking-tight text-gray-900">
++                        {title}
++                    </h3>
++                    <InfoTip text={info} />
++                </div>
+ 
+                 {subtitle && (
+                     <p className="mt-1 text-[13px] leading-5 text-gray-500">
+diff --git a/b/frontend/src/components/InfoTip.jsx b/frontend/src/components/InfoTip.jsx
+new file mode 100644
+index 0000000..906d91b
+--- /dev/null
++++ b/frontend/src/components/InfoTip.jsx
+@@ -0,0 +1,25 @@
++import React from "react";
++import { Info } from "lucide-react";
++
++// Ícone (i) que mostra, ao passar o mouse ou ao focar com o teclado,
++// o que um indicador significa e como é calculado.
++export default function InfoTip({ text }) {
++    if (!text) return null;
++    return (
++        <span className="group relative inline-flex items-center">
++            <button
++                type="button"
++                aria-label="Como este número é calculado"
++                className="text-gray-400 hover:text-[#1D4ED8] focus:text-[#1D4ED8] focus:outline-none"
++            >
++                <Info size={15} />
++            </button>
++            <span
++                role="tooltip"
++                className="pointer-events-none invisible absolute left-1/2 top-6 z-50 w-72 -translate-x-1/2 whitespace-pre-line rounded-md border border-gray-200 bg-white p-3 text-left text-xs font-normal leading-5 text-gray-700 opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
++            >
++                {text}
++            </span>
++        </span>
++    );
++}
+diff --git a/frontend/src/components/KPICard.jsx b/frontend/src/components/KPICard.jsx
+index 91388b3..8d155b3 100644
+--- a/frontend/src/components/KPICard.jsx
++++ b/frontend/src/components/KPICard.jsx
+@@ -1,4 +1,5 @@
+ import React from "react";
++import InfoTip from "./InfoTip";
+ 
+ export default function KPICard({
+     title,
+@@ -6,9 +7,10 @@ export default function KPICard({
+     subtitle,
+     icon,
+     highlightColorClass = "text-[#1D4ED8]",
++    info,
+ }) {
+     return (
+-        <div className="relative min-w-[190px] flex-1 overflow-hidden rounded-lg border border-gray-200 bg-white p-5">
++        <div className="relative min-w-[190px] flex-1 rounded-lg border border-gray-200 bg-white p-5">
+             <div className="flex items-center justify-between">
+                 <div className="flex items-center gap-2">
+                     {icon && (
+@@ -20,6 +22,7 @@ export default function KPICard({
+                     <span className="text-[13px] font-medium text-gray-500">
+                         {title}
+                     </span>
++                    <InfoTip text={info} />
+                 </div>
+             </div>
+ 
+diff --git a/frontend/src/components/Sidebar.jsx b/frontend/src/components/Sidebar.jsx
+index 79a22aa..d3a9109 100644
+--- a/frontend/src/components/Sidebar.jsx
++++ b/frontend/src/components/Sidebar.jsx
+@@ -47,14 +47,17 @@ export default function Sidebar({ collapsed, setCollapsed }) {
+             <Link
+               key={item.path}
+               to={item.path}
+-              className={`flex items-center relative py-3 px-4 rounded-none text-sm font-medium transition-colors ${active
++              title={item.label}
++              className={`${collapsed ? "flex flex-col items-center justify-center px-1 py-2" : "flex items-center px-4 py-3"} relative rounded-none text-sm font-medium transition-colors ${active
+                   ? "text-[#1D4ED8] bg-[#F1F5F9] font-semibold border-r-6 border-[#1D4ED8]"
+                   : "text-gray-600 hover:bg-[#F1F5F9]/60 hover:text-[#0B1B3F]"
+                 }`}
+             >
+               <Icon size={20} className={active ? "text-[#1D4ED8]" : "text-gray-500"} />
+ 
+-              {!collapsed && (
++              {collapsed ? (
++                <span className="mt-1 text-[10px] leading-tight text-center">{item.label}</span>
++              ) : (
+                 <span className="ml-3 truncate">{item.label}</span>
+               )}
+             </Link>
+diff --git a/frontend/src/pages/Dashboard.jsx b/frontend/src/pages/Dashboard.jsx
+index 9a9a566..97e8c37 100644
+--- a/frontend/src/pages/Dashboard.jsx
++++ b/frontend/src/pages/Dashboard.jsx
+@@ -74,18 +74,21 @@ export default function Dashboard() {
+       title: "Total de alunos",
+       value: dados.total_alunos,
+       icon: <Users size={18} />,
++      info: "Todos os discentes importados do DEYSI, formados ou não.\nCom um curso selecionado no filtro, conta só esse curso.",
+     },
+     {
+       title: "Alunos matriculados",
+       value: dados.total_cursando,
+       icon: <GraduationCap size={18} />,
+       subtitle: "Não formados; base das taxas",
++      info: "Discentes que ainda não se formaram.\nÉ a base (o denominador) de todas as taxas do painel.",
+     },
+     {
+       title: "Retidos pelo tempo",
+       value: dados.total_retidos,
+       icon: <AlertTriangle size={18} />,
+       subtitle: "Acima do prazo padrão (TR1 + TR2)",
++      info: "Matriculados cujo semestre atual passou do prazo padrão do curso: 8 semestres em CC e SI; 10 nas engenharias.\nRetidos pelo tempo = alunos na TR1 + alunos na TR2.",
+       highlightColorClass: "text-[#EF4444]",
+     },
+     {
+@@ -93,6 +96,7 @@ export default function Dashboard() {
+       value: `${taxaRetencao}%`,
+       icon: <TrendingDown size={18} />,
+       subtitle: "TR1 + TR2, sobre os matriculados",
++      info: "Taxa de retenção pelo tempo = retidos pelo tempo ÷ matriculados × 100.\nÉ a soma da TR1 com a TR2.",
+       highlightColorClass: "text-[#EF4444]",
+     },
+     {
+@@ -100,6 +104,7 @@ export default function Dashboard() {
+       value: `${taxaTR1}%`,
+       icon: <TrendingDown size={18} />,
+       subtitle: `${totalTR1} alunos acima do prazo padrão, ainda no prazo máximo`,
++      info: "Matriculados que passaram do prazo padrão, mas não do prazo máximo: do 9º ao 12º semestre em CC e SI; do 11º ao 15º nas engenharias.\nTR1 = alunos nessa faixa ÷ matriculados × 100.\nIndicador da PROGRAD/UFC.",
+       highlightColorClass: "text-[#EF4444]",
+     },
+     {
+@@ -107,6 +112,7 @@ export default function Dashboard() {
+       value: `${taxaTR2}%`,
+       icon: <AlertTriangle size={18} />,
+       subtitle: `${totalTR2} alunos acima do prazo máximo`,
++      info: "Matriculados que passaram do prazo máximo: mais de 12 semestres em CC e SI; mais de 15 nas engenharias.\nTR2 = alunos nessa faixa ÷ matriculados × 100.\nPrazo máximo = prazo padrão + 50% (Resolução nº 14/CEPE). Indicador da PROGRAD/UFC.",
+       highlightColorClass: "text-[#B91C1C]",
+     },
+   ];
+@@ -117,7 +123,7 @@ export default function Dashboard() {
+       <PageHeader
+         tag="Painel Central"
+         title={`Olá, ${userName}.`}
+-        description="Bem-vindo ao Sistema de Análise e Monitoramento da Retenção Acadêmica."
++        description="Bem-vindo ao SARA, o Sistema de Análise e Monitoramento da Retenção Acadêmica. Aqui você acompanha a retenção dos cursos do campus com os dados importados do DEYSI. Passe o mouse sobre o ícone ⓘ para ver o que cada número significa e como é calculado."
+       />
+ 
+       <div className="flex flex-col md:flex-row justify-end items-center gap-4 mb-6 -mt-2">
+@@ -140,6 +146,7 @@ export default function Dashboard() {
+               subtitle={card.subtitle}
+               icon={card.icon}
+               highlightColorClass={card.highlightColorClass}
++              info={card.info}
+             />
+           ))
+         )}
+@@ -152,6 +159,7 @@ export default function Dashboard() {
+           <ChartContainer
+             title="Retenção por Curso"
+             subtitle="Número de alunos retidos em cada curso da unidade."
++            info="Matriculados retidos pelo tempo (TR1 + TR2) em cada curso."
+             height={280}
+           >
+             <BarChart
+@@ -165,7 +173,7 @@ export default function Dashboard() {
+                 vertical={false}
+                 stroke="#E5E7EB"
+               />
+-              <XAxis type="number" stroke="#9CA3AF" tick={{ fontSize: 12 }} />
++              <XAxis type="number" stroke="#9CA3AF" tick={{ fontSize: 12 }} height={45} label={{ value: "Nº de alunos retidos", position: "insideBottom", offset: 0, fill: "#6B7280", fontSize: 12 }} />
+               <YAxis
+                 dataKey="curso"
+                 type="category"
+@@ -200,6 +208,7 @@ export default function Dashboard() {
+           <ChartContainer
+             title="Disciplinas com Maior Reprovação"
+             subtitle="Principais disciplinas associadas à retenção no curso."
++            info={"As 5 disciplinas do curso com mais reprovações.\nReprovações = soma das vezes que os alunos do curso (formados ou não) reprovaram na disciplina."}
+             height={280}
+           >
+             <BarChart
+@@ -213,7 +222,7 @@ export default function Dashboard() {
+                 vertical={false}
+                 stroke="#E5E7EB"
+               />
+-              <XAxis type="number" stroke="#9CA3AF" tick={{ fontSize: 12 }} />
++              <XAxis type="number" stroke="#9CA3AF" tick={{ fontSize: 12 }} height={45} label={{ value: "Nº de reprovações", position: "insideBottom", offset: 0, fill: "#6B7280", fontSize: 12 }} />
+               <YAxis
+                 dataKey="materia"
+                 type="category"
+@@ -252,11 +261,12 @@ export default function Dashboard() {
+           <ChartContainer
+             title="Retenção por Ano de Ingresso"
+             subtitle="Comparativo entre alunos ingressantes e retidos ao longo dos anos."
++            info={"Ingressantes: todos os alunos que entraram no período, formados ou não.\nRetidos: os desse período que ainda estão matriculados e passaram do prazo padrão."}
+             height={280}
+           >
+             <LineChart
+               data={dados.grafico}
+-              margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
++              margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+             >
+               <CartesianGrid
+                 strokeDasharray="3 3"
+@@ -269,7 +279,7 @@ export default function Dashboard() {
+                 tick={{ fontSize: 12 }}
+                 tickMargin={10}
+               />
+-              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} />
++              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} label={{ value: "Nº de alunos", angle: -90, position: "insideLeft", offset: 10, fill: "#6B7280", fontSize: 12, style: { textAnchor: "middle" } }} />
+               <Tooltip
+                 contentStyle={{
+                   backgroundColor: "#fff",
+@@ -313,11 +323,12 @@ export default function Dashboard() {
+           <ChartContainer
+             title="Retenção por Semestre"
+             subtitle="Distribuição dos alunos retidos conforme o semestre cursado."
++            info="Alunos retidos pelo tempo (TR1 + TR2), agrupados pelo semestre que estão cursando."
+             height={280}
+           >
+             <BarChart
+               data={dados.grafico_semestres}
+-              margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
++              margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+             >
+               <CartesianGrid
+                 strokeDasharray="3 3"
+@@ -330,7 +341,7 @@ export default function Dashboard() {
+                 tick={{ fontSize: 12 }}
+                 tickMargin={10}
+               />
+-              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} />
++              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} label={{ value: "Nº de alunos", angle: -90, position: "insideLeft", offset: 10, fill: "#6B7280", fontSize: 12, style: { textAnchor: "middle" } }} />
+               <Tooltip
+                 contentStyle={{
+                   backgroundColor: "#fff",
+@@ -362,11 +373,12 @@ export default function Dashboard() {
+           <ChartContainer
+             title="Retenção por Faixa de Rendimento (IRA)"
+             subtitle="Comparativo entre alunos regulares e retidos por faixa de IRA."
++            info={"Matriculados agrupados pelo IRA (Índice de Rendimento Acadêmico).\nRegulares: dentro do prazo padrão. Retidos: acima do prazo padrão (TR1 + TR2)."}
+             height={280}
+           >
+             <BarChart
+               data={dados.grafico_ira}
+-              margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
++              margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+             >
+               <CartesianGrid
+                 strokeDasharray="3 3"
+@@ -379,7 +391,7 @@ export default function Dashboard() {
+                 tick={{ fontSize: 12 }}
+                 tickMargin={10}
+               />
+-              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} />
++              <YAxis stroke="#9CA3AF" tick={{ fontSize: 11 }} label={{ value: "Nº de alunos", angle: -90, position: "insideLeft", offset: 10, fill: "#6B7280", fontSize: 12, style: { textAnchor: "middle" } }} />
+               <Tooltip
+                 contentStyle={{
+                   backgroundColor: "#fff",
