@@ -229,8 +229,7 @@ export default function DataImport() {
     return (
         <div className="min-h-screen font-figtree">
             <PageHeader
-                tag="Sincronização"
-                title="Integração de Dados"
+                title="Importar dados"
                 description="Sincronize os dados acadêmicos do SARA por meio do DEYSI ou envie os arquivos manualmente."
             />
 
@@ -597,7 +596,7 @@ export default function DataImport() {
                         <div className="flex items-start justify-between gap-4">
                             <div>
                                 <h2 className="text-[17px] font-semibold tracking-tight text-[#0B1B3F]">
-                                    Upload manual
+                                    Envio manual de arquivos
                                 </h2>
 
                                 <p className="mt-1.5 text-sm leading-5 text-gray-500">

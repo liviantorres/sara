@@ -101,7 +101,7 @@ export default function StudentFilters({
                         >
                             <option value="">Todas</option>
                             <option value="regular">Fluxo regular</option>
-                            <option value="retido">Retido</option>
+                            <option value="retido">Retido pelo tempo (TR1 ou TR2)</option>
                             <option value="cursando">Cursando (Todos)</option>
                             <option value="formado">Formado</option>
                         </select>
@@ -135,14 +135,14 @@ export default function StudentFilters({
 
                     {/* IRA */}
                     <div className="w-32">
-                        <label className={labelClass}>
-                            IRA máx.
+                        <label className={labelClass} title="Mostra estudantes com IRA menor ou igual ao valor digitado">
+                            IRA até
                         </label>
 
                         <input
                             type="number"
                             step="0.1"
-                            placeholder="Ex.: 7.0"
+                            placeholder="Ex.: 6"
                             value={ira}
                             onChange={(e) =>
                                 handleChange(
@@ -155,9 +155,9 @@ export default function StudentFilters({
                     </div>
 
                     {/* SEMESTRE */}
-                    <div className="w-32">
+                    <div className="w-36">
                         <label className={labelClass}>
-                            Semestre
+                            Semestre cursado
                         </label>
 
                         <input

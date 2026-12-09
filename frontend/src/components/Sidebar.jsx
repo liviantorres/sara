@@ -10,12 +10,12 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   const isDae = user?.papel === "dae";
 
   const navItems = [
-    { label: "Dashboard", path: "/sara/inicial", icon: Home },
-    { label: "Alunos", path: "/sara/alunos", icon: Users },
+    { label: "Painel", path: "/sara/inicial", icon: Home },
+    { label: "Estudantes", path: "/sara/alunos", icon: Users },
     { label: "Disciplinas", path: "/sara/disciplinas", icon: BookOpen },
     ...(isDae
       ? [
-        { label: "Importar Dados", path: "/sara/importacao", icon: Database },
+        { label: "Importar dados", path: "/sara/importacao", icon: Database },
         { label: "Usuários", path: "/sara/usuarios", icon: UserCog },
       ]
       : []),
@@ -36,7 +36,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3">
+      <nav className={`flex-1 space-y-1 ${collapsed ? "px-1" : "px-3"}`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const active =
@@ -47,14 +47,17 @@ export default function Sidebar({ collapsed, setCollapsed }) {
             <Link
               key={item.path}
               to={item.path}
-              className={`flex items-center relative py-3 px-4 rounded-none text-sm font-medium transition-colors ${active
+              title={item.label}
+              className={`${collapsed ? "flex flex-col items-center justify-center px-1 py-2" : "flex items-center px-4 py-3"} relative rounded-none text-sm font-medium transition-colors ${active
                   ? "text-[#1D4ED8] bg-[#F1F5F9] font-semibold border-r-6 border-[#1D4ED8]"
                   : "text-gray-600 hover:bg-[#F1F5F9]/60 hover:text-[#0B1B3F]"
                 }`}
             >
               <Icon size={20} className={active ? "text-[#1D4ED8]" : "text-gray-500"} />
 
-              {!collapsed && (
+              {collapsed ? (
+                <span className="mt-1 text-[10px] leading-tight text-center">{item.label}</span>
+              ) : (
                 <span className="ml-3 truncate">{item.label}</span>
               )}
             </Link>

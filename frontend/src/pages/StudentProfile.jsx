@@ -28,6 +28,7 @@ import {
 import { api } from "../services/api";
 import PageHeader from "../components/PageHeader";
 import KPICard from "../components/KPICard";
+import { formatarNumero } from "../utils/formatacao";
 import ChartContainer from "../components/ChartContainer";
 import DataTable from "../components/DataTable";
 import { SkeletonCard, SkeletonChart } from "../components/Skeleton";
@@ -142,7 +143,7 @@ export default function StudentProfile() {
                     className="mb-6 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-[#1D4ED8]"
                 >
                     <ArrowLeft size={16} />
-                    Voltar para alunos
+                    Voltar para estudantes
                 </button>
 
                 <div className="rounded-md border border-gray-200 bg-white px-6 py-14 text-center">
@@ -254,7 +255,8 @@ export default function StudentProfile() {
         .sort((a, b) => Number(b.qtd_reprovado) - Number(a.qtd_reprovado))
         .slice(0, 5)
         .map((item) => ({
-            name: item.disciplina_codigo,
+            name: item.disciplina_nome || item.disciplina_codigo,
+            codigo: item.disciplina_codigo,
             nomeDisciplina: item.disciplina_nome || item.disciplina_codigo,
             reprovacoes: Number(item.qtd_reprovado),
         }));
@@ -264,6 +266,7 @@ export default function StudentProfile() {
             title: "Reprovações",
             value: totalReprovacoes,
             subtitle: "Total registrado",
+            info: "Total de vezes que o aluno reprovou, somando todas as disciplinas do histórico.",
             icon: <AlertCircle size={17} />,
             highlightColorClass: "text-[#EF4444]",
         },
@@ -271,24 +274,28 @@ export default function StudentProfile() {
             title: "Trancamentos",
             value: totalTrancamentos,
             subtitle: "Registrados",
+            info: "Quantidade de trancamentos registrados no histórico do aluno.",
             icon: <Clock size={17} />,
         },
         {
             title: "Média geral",
-            value: mediaNotas.toFixed(2),
+            value: formatarNumero(mediaNotas, 2),
             subtitle: "Média das notas",
+            info: "Média das notas do aluno nas disciplinas do histórico importado do DEYSI.",
             icon: <GraduationCap size={17} />,
         },
         {
             title: "CH concluída",
-            value: `${cargaHorariaTotal}h`,
-            subtitle: `Meta: ${metaHoras}h`,
+            value: `${formatarNumero(cargaHorariaTotal)}h`,
+            subtitle: `de ${formatarNumero(metaHoras)}h do curso`,
+            info: "Carga horária já integralizada pelo aluno, comparada com a carga horária total do curso.",
             icon: <CheckCircle2 size={17} />,
         },
         {
             title: "CH restante",
-            value: `${horasFaltantes}h`,
+            value: `${formatarNumero(horasFaltantes)}h`,
             subtitle: `${porcentagemConclusao}% concluído`,
+            info: "CH restante = carga horária total do curso − carga horária concluída.\nNão é a carga horária prevista para o semestre atual, que os dados do DEYSI não trazem.",
             icon: <BookOpen size={17} />,
             highlightColorClass:
                 horasFaltantes > 0
@@ -296,9 +303,10 @@ export default function StudentProfile() {
                     : "text-[#10B981]",
         },
         {
-            title: "Variação das notas",
-            value: `±${varianciaNotas.toFixed(1)}`,
-            subtitle: "Variância registrada",
+            title: "Variância das notas",
+            value: formatarNumero(varianciaNotas, 1),
+            subtitle: "Quanto as notas oscilam",
+            info: "Variância das notas do aluno entre as disciplinas. Quanto maior o valor, mais irregular é o desempenho; perto de zero, as notas são parecidas.",
             icon: <Activity size={17} />,
         },
     ];
@@ -372,12 +380,11 @@ export default function StudentProfile() {
                 className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition-colors hover:text-[#1D4ED8]"
             >
                 <ArrowLeft size={16} />
-                Voltar para alunos
+                Voltar para estudantes
             </button>
 
 
             <PageHeader
-                tag="Dossiê Acadêmico"
                 title={`Matrícula: ${aluno.matricula}`}
                 description={
                     <span className="flex flex-wrap items-center gap-2 mt-1">
@@ -393,23 +400,27 @@ export default function StudentProfile() {
                         </span>
 
                         <span className="text-xs text-gray-500 ml-1">
-                            • Ingresso: <strong>{aluno.ano_ingresso || "N/A"}</strong> • Prazo para a conclusão: <strong>{aluno.prazo_conclusao || "N/A"}</strong>
+                            • Ingresso: <strong>{aluno.ano_ingresso || "N/A"}</strong> • Prazo máximo de conclusão: <strong>{aluno.prazo_conclusao || "N/A"}</strong>
                         </span>
                     </span>
                 }
                 stats={[
                     {
-                        label: "Semestre",
+                        label: "Semestre cursado",
                         value: `${aluno.semestre_atual}º`,
+                        info: "Quantos semestres letivos o aluno já cursou desde o ingresso.\nPrazo padrão: 8 semestres em CC e SI; 10 nas engenharias.\nPrazo máximo: 12 e 15, respectivamente.",
                     },
                     {
                         label: "IRA",
-                        value: ira.toFixed(2),
+                        value: formatarNumero(ira, 2),
+                        info: "Índice de Rendimento Acadêmico do aluno, importado do SIGAA por meio do DEYSI.",
                     },
                     {
                         label: "Situação",
                         value: statusAcademico,
                         color: corStatus,
+                        valueClassName: "text-[24px] leading-tight",
+                        info: "Fluxo regular: até o prazo padrão.\nRetido (TR1): passou do prazo padrão, mas não do prazo máximo.\nRetido (TR2): passou do prazo máximo.\nFormado: concluiu o curso.",
                     },
                 ]}
             />
@@ -437,7 +448,7 @@ export default function StudentProfile() {
                             </span>{" "}
                             e IRA de{" "}
                             <span className="font-medium">
-                                {ira.toFixed(2)}
+                                {formatarNumero(ira, 2)}
                             </span>
                             .
                         </p>
@@ -457,6 +468,7 @@ export default function StudentProfile() {
                         highlightColorClass={
                             indicador.highlightColorClass
                         }
+                        info={indicador.info}
                     />
                 ))}
             </div>
@@ -470,9 +482,8 @@ export default function StudentProfile() {
                         </h2>
 
                         <p className="mt-1 text-sm text-gray-500">
-                            Acompanhamento da carga horária
-                            cumprida em relação à prevista
-                            para o curso.
+                            Carga horária concluída em relação
+                            à carga horária total do curso.
                         </p>
                     </div>
 
@@ -497,12 +508,12 @@ export default function StudentProfile() {
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                     <span>
-                        {cargaHorariaTotal}h concluídas
+                        {formatarNumero(cargaHorariaTotal)}h concluídas
                     </span>
 
                     <span>
-                        {horasFaltantes}h restantes de{" "}
-                        {metaHoras}h
+                        {formatarNumero(horasFaltantes)}h restantes de{" "}
+                        {formatarNumero(metaHoras)}h
                     </span>
                 </div>
             </section>
@@ -513,6 +524,7 @@ export default function StudentProfile() {
 
                     title="Situação das Disciplinas"
                     subtitle="Distribuição das disciplinas conforme a situação acadêmica do aluno."
+                    info={"Aprovadas: disciplinas já concluídas.\nCom reprovação: ainda não concluídas e com pelo menos uma reprovação.\nDisciplinas pendentes sem reprovação não aparecem no gráfico."}
                     height={280}
                     emptyState={
                         totalDisciplinas === 0 ? (
@@ -566,6 +578,7 @@ export default function StudentProfile() {
                 <ChartContainer
                     title="Disciplinas com Mais Reprovações"
                     subtitle="Disciplinas com maior número de reprovações no histórico do aluno."
+                    info="Até 5 disciplinas em que o aluno mais reprovou, com o número de reprovações em cada uma."
                     height={280}
                     emptyState={
                         materiasCriticas.length === 0 ? (
@@ -605,7 +618,8 @@ export default function StudentProfile() {
                             dataKey="name"
                             type="category"
                             stroke="#9CA3AF"
-                            width={80}
+                            width={170}
+                            tickFormatter={(nome) => (String(nome).length > 26 ? `${String(nome).slice(0, 25)}…` : nome)}
                             tick={{
                                 fontSize: 11,
                                 fill: "#4B5563",
@@ -617,8 +631,8 @@ export default function StudentProfile() {
                             cursor={{ fill: "#F9FAFB" }}
                             contentStyle={tooltipStyle}
                             labelFormatter={(label, payload) =>
-                                payload?.[0]?.payload?.nomeDisciplina
-                                    ? `${payload[0].payload.nomeDisciplina} (${label})`
+                                payload?.[0]?.payload?.codigo
+                                    ? `${label} (${payload[0].payload.codigo})`
                                     : label
                             }
                             formatter={(valor) => [

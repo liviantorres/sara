@@ -39,6 +39,8 @@ export default function PageHeader({
                                 value={stat.value}
                                 subtitle={stat.subtitle}
                                 icon={stat.icon}
+                                info={stat.info}
+                                valueClassName={stat.valueClassName}
                                 highlightColorClass={
                                     stat.color || "text-[#1D4ED8]"
                                 }

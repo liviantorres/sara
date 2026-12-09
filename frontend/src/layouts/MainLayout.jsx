@@ -10,17 +10,17 @@ export default function MainLayout() {
   const location = useLocation();
 
   const pageTitles = {
-    "/sara/inicial": "Página Inicial",
+    "/sara/inicial": "Painel",
     "/sara/alunos": "Estudantes",
     "/sara/estudantes": "Estudantes",
-    "/sara/disciplinas": "Disciplinas Gargalo",
-    "/sara/importacao": "Importação de Dados",
-    "/sara/usuarios": "Gestão de Usuários",
+    "/sara/disciplinas": "Disciplinas",
+    "/sara/importacao": "Importar dados",
+    "/sara/usuarios": "Usuários",
   };
 
-  const currentTitle = location.pathname.startsWith("/alunos/")
-    ? "Dossiê do Estudante"
-    : pageTitles[location.pathname] || "SARA - Sistema";
+  const currentTitle = location.pathname.startsWith("/sara/alunos/")
+    ? "Perfil do estudante"
+    : pageTitles[location.pathname] || "SARA";
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#F1F5F9]">

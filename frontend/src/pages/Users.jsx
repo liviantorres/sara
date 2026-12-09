@@ -202,8 +202,7 @@ export default function Users() {
     return (
         <div className="min-h-screen font-figtree">
             <PageHeader
-                tag="Controle de Acesso"
-                title="Gestão de Usuários"
+                title="Usuários"
                 description="Cadastre novos usuários, defina os perfis de permissão e gerencie as credenciais de acesso ao sistema."
                 stats={[
                     {
