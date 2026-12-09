@@ -9,13 +9,33 @@ class AlunoRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    # Prazos da Resolução nº 14/CEPE/UFC: padrão = prazo do PPC; máximo = padrão + 50%.
+    # CC e SI: 8 e 12 semestres. Engenharias (EA, EC, EM): 10 e 15 semestres.
+    # Indicadores da PROGRAD/UFC, como operacionalizados por Silva (2026), em grupos excludentes:
+    #   TR1 = não formados acima do prazo padrão que ainda não passaram do prazo máximo;
+    #   TR2 = não formados acima do prazo máximo.
+    # Retidos pelo tempo = TR1 + TR2 (semestre atual acima do prazo padrão).
+    # Os cursos são identificados pela sigla, e não pelo id, porque o id depende
+    # da ordem em que os cursos foram inseridos no banco.
+    SIGLAS_ENGENHARIAS = ("EA", "EC", "EM")
+
+    def _ids_engenharias(self):
+        return [
+            c.id for c in self.db.query(CursoModel.id)
+            .filter(CursoModel.sigla.in_(self.SIGLAS_ENGENHARIAS)).all()
+        ]
+
+    def _prazo_padrao(self, ids_eng):
+        return case((AlunoModel.curso_id.in_(ids_eng), 10), else_=8)
+
+    def _prazo_maximo(self, ids_eng):
+        return case((AlunoModel.curso_id.in_(ids_eng), 15), else_=12)
+
     def listar_todos(self, pular: int=0, limite: int=100, curso_id: int=None, matricula: int= None,
                       formado: bool=None, ira_max: float=None, semestre: int=None, situacao: str=None):
         busca = self.db.query(AlunoModel)
-        tempo_ideal = case(
-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
-            else_=8
-        )
+        ids_eng = self._ids_engenharias()
+        tempo_ideal = self._prazo_padrao(ids_eng)
 
         if curso_id is not None:
             busca = busca.filter(AlunoModel.curso_id == curso_id)
@@ -40,15 +60,13 @@ class AlunoRepository:
         return busca.offset(pular).limit(limite).all()
 
     def obter_estatisticas(self, curso_id: int=None, matricula: int=None, formado: bool=None, ira_max: float=None, semestre: int=None, situacao: str=None):
-        busca = self.db.query(func.count(AlunoModel.matricula).label('total'), 
+        busca = self.db.query(func.count(AlunoModel.matricula).label('total'),
                               func.avg(AlunoModel.ira).label('ira_medio'))
-        tempo_ideal = case(
-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
-            else_=8
-        )
+        ids_eng = self._ids_engenharias()
+        tempo_ideal = self._prazo_padrao(ids_eng)
 
         if curso_id is not None:
-            busca = busca.filter(AlunoModel.curso_id == curso_id)   
+            busca = busca.filter(AlunoModel.curso_id == curso_id)
         if matricula is not None:
             busca = busca.filter(cast(AlunoModel.matricula, String).ilike(f"%{matricula}%"))
         if formado is not None:
@@ -68,14 +86,13 @@ class AlunoRepository:
              "total": resultado.total or 0,
              "ira_medio": round(resultado.ira_medio or 0.0, 2)
         }
-    
+
     def obter_dados_dashboard(self, curso_id: int = None):
 
-        tempo_ideal = case(
-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
-            else_=8 
-        )
-         
+        ids_eng = self._ids_engenharias()
+        tempo_ideal = self._prazo_padrao(ids_eng)
+        prazo_maximo = self._prazo_maximo(ids_eng)
+
         q_todos = self.db.query(AlunoModel)
 
         q_cursando = self.db.query(AlunoModel).filter(
@@ -87,12 +104,18 @@ class AlunoRepository:
             AlunoModel.semestre_atual > tempo_ideal
         )
 
+        # TR2: não formados acima do prazo máximo (subconjunto de q_retidos)
+        q_retidos_tr2 = self.db.query(AlunoModel).filter(
+            AlunoModel.formado.is_(False),
+            AlunoModel.semestre_atual > prazo_maximo
+        )
+
         q_graf_todos = self.db.query(AlunoModel.ano_ingresso, func.count(AlunoModel.matricula).label('total_ingressantes'))
         q_graf_retidos = self.db.query(AlunoModel.ano_ingresso, func.count(AlunoModel.matricula).label('retidos')).filter(
-            AlunoModel.formado == False, 
+            AlunoModel.formado == False,
             AlunoModel.semestre_atual > tempo_ideal
         )
-        
+
         q_graf_curso = self.db.query(CursoModel.nome, func.count(AlunoModel.matricula).label('retidos')).join(
             AlunoModel, CursoModel.id == AlunoModel.curso_id
         ).filter(
@@ -117,6 +140,10 @@ class AlunoRepository:
                 AlunoModel.curso_id == curso_id
             )
 
+            q_retidos_tr2 = q_retidos_tr2.filter(
+                AlunoModel.curso_id == curso_id
+            )
+
             q_graf_todos = q_graf_todos.filter(AlunoModel.curso_id == curso_id)
             q_graf_retidos = q_graf_retidos.filter(AlunoModel.curso_id == curso_id)
 
@@ -132,16 +159,16 @@ class AlunoRepository:
                 AlunoModel.curso_id == curso_id,
                 HistoricoDisciplinaModel.qtd_reprovado > 0
             ).group_by(
-                HistoricoDisciplinaModel.disciplina_codigo, 
+                HistoricoDisciplinaModel.disciplina_codigo,
                 DisciplinaModel.nome
             ).order_by(desc('reprovacoes')).limit(5).all()
 
             for item in q_materias:
                 if not item.nome or str(item.nome).strip().upper() == "A DEFINIR":
-                    nome_exibicao = f"{item.disciplina_codigo} (Código)" 
+                    nome_exibicao = f"{item.disciplina_codigo} (Código)"
                 else:
-                    nome_exibicao = item.nome 
-                
+                    nome_exibicao = item.nome
+
                 dados_materias.append({
                     "materia": nome_exibicao,
                     "reprovacoes": item.reprovacoes
@@ -150,12 +177,14 @@ class AlunoRepository:
         total_alunos = q_todos.count()
         total_cursando = q_cursando.count()
         total_retidos = q_retidos.count()
+        total_retidos_tr2 = q_retidos_tr2.count()
+        total_retidos_tr1 = total_retidos - total_retidos_tr2
 
         total_ano_bd = q_graf_todos.group_by(AlunoModel.ano_ingresso).all()
         grafico_bd = q_graf_retidos.group_by(AlunoModel.ano_ingresso).order_by(AlunoModel.ano_ingresso).all()
 
         q_graf_semestre = self.db.query(AlunoModel.semestre_atual, func.count(AlunoModel.matricula).label('retidos')).filter(
-            AlunoModel.formado == False, 
+            AlunoModel.formado == False,
             AlunoModel.semestre_atual > tempo_ideal
         )
         if curso_id is not None:
@@ -191,7 +220,7 @@ class AlunoRepository:
 
         for a in alunos_ativos:
             ira_val = a.ira or 0.0
-            limite_sem = 10 if a.curso_id in [2, 4, 5] else 8
+            limite_sem = 10 if a.curso_id in ids_eng else 8
             retido = (a.semestre_atual or 0) > limite_sem
 
             if ira_val < 5.0:
@@ -215,7 +244,7 @@ class AlunoRepository:
             mun = (a.municipio_reside or "").strip().upper()
             if not mun:
                 continue
-            limite_sem = 10 if a.curso_id in [2, 4, 5] else 8
+            limite_sem = 10 if a.curso_id in ids_eng else 8
             retido = (a.semestre_atual or 0) > limite_sem
 
             if mun not in mapa_municipios:
@@ -240,6 +269,8 @@ class AlunoRepository:
         return {
             "total_alunos": total_alunos,
             "total_retidos": total_retidos,
+            "total_retidos_tr1": total_retidos_tr1,
+            "total_retidos_tr2": total_retidos_tr2,
             "total_cursando": total_cursando,
             "grafico": dados_graficos,
             "grafico_semestres": dados_semestres,

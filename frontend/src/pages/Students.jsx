@@ -15,6 +15,7 @@ import ExportGroup from "../components/ExportGroup";
 import StudentFilters from "../components/StudentFilters";
 import DataTable from "../components/DataTable";
 import { useCursos } from "../hooks/useCursos";
+import { classificarRetencao, isRetidoPeloTempo } from "../utils/retencao";
 import { exportarAlunos } from "../utils/exportUtils";
 
 const LIMITE_PAGINA = 20;
@@ -243,19 +244,8 @@ export default function Students() {
         {
             header: "Situação",
             render: (aluno) => {
-                const cursoId = Number(aluno.curso_id);
-                const semestre = Number(
-                    aluno.semestre_atual
-                );
-
-                const limiteSemestres =
-                    [2, 4, 5].includes(cursoId)
-                        ? 10
-                        : 8;
-
-                const isRetido =
-                    !aluno.formado &&
-                    semestre > limiteSemestres;
+                const isRetido = isRetidoPeloTempo(aluno, cursos);
+                const faixaRetencao = classificarRetencao(aluno, cursos);
 
                 if (aluno.formado) {
                     return (
@@ -268,7 +258,7 @@ export default function Students() {
                 if (isRetido) {
                     return (
                         <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-[#EF4444]">
-                            Retido
+                            Retido ({faixaRetencao})
                         </span>
                     );
                 }

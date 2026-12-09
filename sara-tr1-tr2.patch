@@ -1,0 +1,419 @@
+diff --git a/backend/app/infrastructure/repositories/aluno_repository.py b/backend/app/infrastructure/repositories/aluno_repository.py
+index 5cefa07..a2b81b0 100644
+--- a/backend/app/infrastructure/repositories/aluno_repository.py
++++ b/backend/app/infrastructure/repositories/aluno_repository.py
+@@ -9,13 +9,33 @@ class AlunoRepository:
+     def __init__(self, db: Session):
+         self.db = db
+ 
++    # Prazos da Resolução nº 14/CEPE/UFC: padrão = prazo do PPC; máximo = padrão + 50%.
++    # CC e SI: 8 e 12 semestres. Engenharias (EA, EC, EM): 10 e 15 semestres.
++    # Indicadores da PROGRAD/UFC, como operacionalizados por Silva (2026), em grupos excludentes:
++    #   TR1 = não formados acima do prazo padrão que ainda não passaram do prazo máximo;
++    #   TR2 = não formados acima do prazo máximo.
++    # Retidos pelo tempo = TR1 + TR2 (semestre atual acima do prazo padrão).
++    # Os cursos são identificados pela sigla, e não pelo id, porque o id depende
++    # da ordem em que os cursos foram inseridos no banco.
++    SIGLAS_ENGENHARIAS = ("EA", "EC", "EM")
++
++    def _ids_engenharias(self):
++        return [
++            c.id for c in self.db.query(CursoModel.id)
++            .filter(CursoModel.sigla.in_(self.SIGLAS_ENGENHARIAS)).all()
++        ]
++
++    def _prazo_padrao(self, ids_eng):
++        return case((AlunoModel.curso_id.in_(ids_eng), 10), else_=8)
++
++    def _prazo_maximo(self, ids_eng):
++        return case((AlunoModel.curso_id.in_(ids_eng), 15), else_=12)
++
+     def listar_todos(self, pular: int=0, limite: int=100, curso_id: int=None, matricula: int= None,
+                       formado: bool=None, ira_max: float=None, semestre: int=None, situacao: str=None):
+         busca = self.db.query(AlunoModel)
+-        tempo_ideal = case(
+-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
+-            else_=8
+-        )
++        ids_eng = self._ids_engenharias()
++        tempo_ideal = self._prazo_padrao(ids_eng)
+ 
+         if curso_id is not None:
+             busca = busca.filter(AlunoModel.curso_id == curso_id)
+@@ -42,10 +62,8 @@ class AlunoRepository:
+     def obter_estatisticas(self, curso_id: int=None, matricula: int=None, formado: bool=None, ira_max: float=None, semestre: int=None, situacao: str=None):
+         busca = self.db.query(func.count(AlunoModel.matricula).label('total'), 
+                               func.avg(AlunoModel.ira).label('ira_medio'))
+-        tempo_ideal = case(
+-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
+-            else_=8
+-        )
++        ids_eng = self._ids_engenharias()
++        tempo_ideal = self._prazo_padrao(ids_eng)
+ 
+         if curso_id is not None:
+             busca = busca.filter(AlunoModel.curso_id == curso_id)   
+@@ -71,10 +89,9 @@ class AlunoRepository:
+     
+     def obter_dados_dashboard(self, curso_id: int = None):
+ 
+-        tempo_ideal = case(
+-            (AlunoModel.curso_id.in_([2, 4, 5]), 10),
+-            else_=8 
+-        )
++        ids_eng = self._ids_engenharias()
++        tempo_ideal = self._prazo_padrao(ids_eng)
++        prazo_maximo = self._prazo_maximo(ids_eng)
+          
+         q_todos = self.db.query(AlunoModel)
+ 
+@@ -87,6 +104,12 @@ class AlunoRepository:
+             AlunoModel.semestre_atual > tempo_ideal
+         )
+ 
++        # TR2: não formados acima do prazo máximo (subconjunto de q_retidos)
++        q_retidos_tr2 = self.db.query(AlunoModel).filter(
++            AlunoModel.formado.is_(False),
++            AlunoModel.semestre_atual > prazo_maximo
++        )
++
+         q_graf_todos = self.db.query(AlunoModel.ano_ingresso, func.count(AlunoModel.matricula).label('total_ingressantes'))
+         q_graf_retidos = self.db.query(AlunoModel.ano_ingresso, func.count(AlunoModel.matricula).label('retidos')).filter(
+             AlunoModel.formado == False, 
+@@ -117,6 +140,10 @@ class AlunoRepository:
+                 AlunoModel.curso_id == curso_id
+             )
+ 
++            q_retidos_tr2 = q_retidos_tr2.filter(
++                AlunoModel.curso_id == curso_id
++            )
++
+             q_graf_todos = q_graf_todos.filter(AlunoModel.curso_id == curso_id)
+             q_graf_retidos = q_graf_retidos.filter(AlunoModel.curso_id == curso_id)
+ 
+@@ -150,6 +177,8 @@ class AlunoRepository:
+         total_alunos = q_todos.count()
+         total_cursando = q_cursando.count()
+         total_retidos = q_retidos.count()
++        total_retidos_tr2 = q_retidos_tr2.count()
++        total_retidos_tr1 = total_retidos - total_retidos_tr2
+ 
+         total_ano_bd = q_graf_todos.group_by(AlunoModel.ano_ingresso).all()
+         grafico_bd = q_graf_retidos.group_by(AlunoModel.ano_ingresso).order_by(AlunoModel.ano_ingresso).all()
+@@ -191,7 +220,7 @@ class AlunoRepository:
+ 
+         for a in alunos_ativos:
+             ira_val = a.ira or 0.0
+-            limite_sem = 10 if a.curso_id in [2, 4, 5] else 8
++            limite_sem = 10 if a.curso_id in ids_eng else 8
+             retido = (a.semestre_atual or 0) > limite_sem
+ 
+             if ira_val < 5.0:
+@@ -215,7 +244,7 @@ class AlunoRepository:
+             mun = (a.municipio_reside or "").strip().upper()
+             if not mun:
+                 continue
+-            limite_sem = 10 if a.curso_id in [2, 4, 5] else 8
++            limite_sem = 10 if a.curso_id in ids_eng else 8
+             retido = (a.semestre_atual or 0) > limite_sem
+ 
+             if mun not in mapa_municipios:
+@@ -240,6 +269,8 @@ class AlunoRepository:
+         return {
+             "total_alunos": total_alunos,
+             "total_retidos": total_retidos,
++            "total_retidos_tr1": total_retidos_tr1,
++            "total_retidos_tr2": total_retidos_tr2,
+             "total_cursando": total_cursando,
+             "grafico": dados_graficos,
+             "grafico_semestres": dados_semestres,
+diff --git a/frontend/src/pages/Dashboard.jsx b/frontend/src/pages/Dashboard.jsx
+index 637746b..9a9a566 100644
+--- a/frontend/src/pages/Dashboard.jsx
++++ b/frontend/src/pages/Dashboard.jsx
+@@ -23,6 +23,8 @@ export default function Dashboard() {
+     total_alunos: 0,
+     total_cursando: 0,
+     total_retidos: 0,
++    total_retidos_tr1: 0,
++    total_retidos_tr2: 0,
+     grafico: [],
+     grafico_semestres: [],
+     grafico_cursos: [],
+@@ -49,15 +51,21 @@ export default function Dashboard() {
+     carregarDashboard();
+   }, [filtroCurso]);
+ 
+-  const taxaRetencao = dados.total_cursando > 0
+-    ? (
+-      (dados.total_retidos / dados.total_cursando) * 100
+-    ).toFixed(1)
++  // Taxas sobre os alunos matriculados (não formados), como na PROGRAD/UFC e em Silva (2026).
++  // TR1 e TR2 são grupos excludentes; juntos formam a retenção pelo tempo.
++  const percentualMatriculados = (n) => dados.total_cursando > 0
++    ? (((n || 0) / dados.total_cursando) * 100).toFixed(1)
+     : "0.0";
+ 
++  const totalTR2 = dados.total_retidos_tr2 || 0;
++  const totalTR1 = dados.total_retidos_tr1 ?? Math.max((dados.total_retidos || 0) - totalTR2, 0);
++  const taxaRetencao = percentualMatriculados(dados.total_retidos);
++  const taxaTR1 = percentualMatriculados(totalTR1);
++  const taxaTR2 = percentualMatriculados(totalTR2);
++
+   const gerarRelatorioDashboard = (tipo) => {
+     const nomeCurso = filtroCurso ? cursos.find(c => String(c.id) === String(filtroCurso))?.nome : "Todos os Cursos (Visão Geral)";
+-    exportarDashboard(tipo, dados, nomeCurso, taxaRetencao);
++    exportarDashboard(tipo, dados, nomeCurso, taxaRetencao, taxaTR1, taxaTR2);
+   };
+ 
+ 
+@@ -71,21 +79,36 @@ export default function Dashboard() {
+       title: "Alunos matriculados",
+       value: dados.total_cursando,
+       icon: <GraduationCap size={18} />,
++      subtitle: "Não formados; base das taxas",
+     },
+     {
+-      title: "Alunos retidos",
++      title: "Retidos pelo tempo",
+       value: dados.total_retidos,
+       icon: <AlertTriangle size={18} />,
+-      subtitle: "Fora do tempo regular",
++      subtitle: "Acima do prazo padrão (TR1 + TR2)",
+       highlightColorClass: "text-[#EF4444]",
+     },
+     {
+-      title: "Taxa de retenção",
++      title: "Taxa de retenção pelo tempo",
+       value: `${taxaRetencao}%`,
+       icon: <TrendingDown size={18} />,
+-      subtitle: "Entre os não formados",
++      subtitle: "TR1 + TR2, sobre os matriculados",
++      highlightColorClass: "text-[#EF4444]",
++    },
++    {
++      title: "Taxa de retenção 1 (TR1)",
++      value: `${taxaTR1}%`,
++      icon: <TrendingDown size={18} />,
++      subtitle: `${totalTR1} alunos acima do prazo padrão, ainda no prazo máximo`,
+       highlightColorClass: "text-[#EF4444]",
+     },
++    {
++      title: "Taxa de retenção 2 (TR2)",
++      value: `${taxaTR2}%`,
++      icon: <AlertTriangle size={18} />,
++      subtitle: `${totalTR2} alunos acima do prazo máximo`,
++      highlightColorClass: "text-[#B91C1C]",
++    },
+   ];
+ 
+ 
+@@ -103,10 +126,10 @@ export default function Dashboard() {
+       </div>
+ 
+ 
+-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
++      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+         {carregando ? (
+           <>
+-            <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
++            <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
+           </>
+         ) : (
+           cards.map((card, idx) => (
+diff --git a/frontend/src/pages/StudentProfile.jsx b/frontend/src/pages/StudentProfile.jsx
+index 75c6ce5..45d5d41 100644
+--- a/frontend/src/pages/StudentProfile.jsx
++++ b/frontend/src/pages/StudentProfile.jsx
+@@ -32,6 +32,7 @@ import ChartContainer from "../components/ChartContainer";
+ import DataTable from "../components/DataTable";
+ import { SkeletonCard, SkeletonChart } from "../components/Skeleton";
+ import { useCursos } from "../hooks/useCursos";
++import { classificarRetencao, isRetidoPeloTempo } from "../utils/retencao";
+ 
+ const CORES = {
+     azul: "#1D4ED8",
+@@ -234,15 +235,8 @@ export default function StudentProfile() {
+ 
+     const totalDisciplinas = historico.length;
+ 
+-    const limiteSemestres = [2, 4, 5].includes(
+-        Number(aluno.curso_id)
+-    )
+-        ? 10
+-        : 8;
+-
+-    const isRetido =
+-        !aluno.formado &&
+-        Number(aluno.semestre_atual) > limiteSemestres;
++    const isRetido = isRetidoPeloTempo(aluno, cursos);
++    const faixaRetencao = classificarRetencao(aluno, cursos);
+ 
+     let statusAcademico = "Fluxo regular";
+     let corStatus = "text-[#1D4ED8]";
+@@ -251,7 +245,7 @@ export default function StudentProfile() {
+         statusAcademico = "Formado";
+         corStatus = "text-[#10B981]";
+     } else if (isRetido) {
+-        statusAcademico = "Retido";
++        statusAcademico = `Retido (${faixaRetencao})`;
+         corStatus = "text-[#EF4444]";
+     }
+ 
+@@ -434,9 +428,10 @@ export default function StudentProfile() {
+                         </h3>
+ 
+                         <p className="mt-1 text-sm leading-6 text-gray-700">
+-                            O aluno ultrapassou o período
+-                            regular previsto para conclusão
+-                            do curso. Seu histórico registra{" "}
++                            {faixaRetencao === "TR2"
++                                ? "O aluno ultrapassou o prazo máximo de conclusão do curso (TR2). "
++                                : "O aluno ultrapassou o prazo padrão de conclusão do curso, mas ainda está dentro do prazo máximo (TR1). "}
++                            Seu histórico registra{" "}
+                             <span className="font-medium">
+                                 {totalReprovacoes} reprovações
+                             </span>{" "}
+diff --git a/frontend/src/pages/Students.jsx b/frontend/src/pages/Students.jsx
+index a5fc31f..6168c28 100644
+--- a/frontend/src/pages/Students.jsx
++++ b/frontend/src/pages/Students.jsx
+@@ -15,6 +15,7 @@ import ExportGroup from "../components/ExportGroup";
+ import StudentFilters from "../components/StudentFilters";
+ import DataTable from "../components/DataTable";
+ import { useCursos } from "../hooks/useCursos";
++import { classificarRetencao, isRetidoPeloTempo } from "../utils/retencao";
+ import { exportarAlunos } from "../utils/exportUtils";
+ 
+ const LIMITE_PAGINA = 20;
+@@ -243,19 +244,8 @@ export default function Students() {
+         {
+             header: "Situação",
+             render: (aluno) => {
+-                const cursoId = Number(aluno.curso_id);
+-                const semestre = Number(
+-                    aluno.semestre_atual
+-                );
+-
+-                const limiteSemestres =
+-                    [2, 4, 5].includes(cursoId)
+-                        ? 10
+-                        : 8;
+-
+-                const isRetido =
+-                    !aluno.formado &&
+-                    semestre > limiteSemestres;
++                const isRetido = isRetidoPeloTempo(aluno, cursos);
++                const faixaRetencao = classificarRetencao(aluno, cursos);
+ 
+                 if (aluno.formado) {
+                     return (
+@@ -268,7 +258,7 @@ export default function Students() {
+                 if (isRetido) {
+                     return (
+                         <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-[#EF4444]">
+-                            Retido
++                            Retido ({faixaRetencao})
+                         </span>
+                     );
+                 }
+diff --git a/frontend/src/utils/exportUtils.jsx b/frontend/src/utils/exportUtils.jsx
+index 9f421e6..de10895 100644
+--- a/frontend/src/utils/exportUtils.jsx
++++ b/frontend/src/utils/exportUtils.jsx
+@@ -1,6 +1,7 @@
+ import * as XLSX from 'xlsx';
+ import jsPDF from 'jspdf';
+ import autoTable from 'jspdf-autotable';
++import { isRetidoPeloTempo } from "./retencao";
+ 
+ 
+ export const exportarRankingDisciplinas = (tipo, materias, nomeCurso) => {
+@@ -46,7 +47,10 @@ export const exportarRankingDisciplinas = (tipo, materias, nomeCurso) => {
+     }
+ };
+ 
+-export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
++export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao, taxaTR1 = "0.0", taxaTR2 = "0.0") => {
++    const totalTR2 = dados?.total_retidos_tr2 || 0;
++    const totalTR1 = dados?.total_retidos_tr1 ?? Math.max((dados?.total_retidos || 0) - totalTR2, 0);
++
+     if (!dados || dados.total_alunos === 0) return alert("Nenhum dado para exportar");
+ 
+     if (tipo === 'csv') {
+@@ -60,7 +64,17 @@ export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
+     }
+     else if (tipo === 'excel') {
+         const workbook = XLSX.utils.book_new();
+-        const resumo = [{ "Filtro": nomeCurso, "Alunos": dados.total_alunos, "Retidos": dados.total_retidos, "Taxa": `${taxaRetencao}%` }];
++        const resumo = [{
++            "Filtro": nomeCurso,
++            "Alunos": dados.total_alunos,
++            "Matriculados": dados.total_cursando,
++            "Retidos pelo tempo (TR1 + TR2)": dados.total_retidos,
++            "Taxa de retenção pelo tempo": `${taxaRetencao}%`,
++            "Alunos na TR1": totalTR1,
++            "TR1": `${taxaTR1}%`,
++            "Alunos na TR2": totalTR2,
++            "TR2": `${taxaTR2}%`,
++        }];
+         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(resumo), "Resumo");
+         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(dados.grafico), "Evolução Histórica");
+         XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(dados.grafico_semestres), "Por Semestre");
+@@ -78,9 +92,10 @@ export const exportarDashboard = (tipo, dados, nomeCurso, taxaRetencao) => {
+         doc.text("Relatório Gerencial - Dashboard SARA", 14, 15);
+         doc.setFontSize(11);
+         doc.text(`Filtro: ${nomeCurso}`, 14, 22);
+-        doc.text(`Total de Alunos: ${dados.total_alunos} | Retidos: ${dados.total_retidos} (${taxaRetencao}%)`, 14, 28);
++        doc.text(`Alunos: ${dados.total_alunos} | Matriculados: ${dados.total_cursando} | Retidos pelo tempo: ${dados.total_retidos} (${taxaRetencao}%)`, 14, 28);
++        doc.text(`TR1: ${totalTR1} (${taxaTR1}%) | TR2: ${totalTR2} (${taxaTR2}%)`, 14, 34);
+ 
+-        let posY = 35;
++        let posY = 41;
+         doc.text("Evolução Histórica de Retenção", 14, posY);
+         autoTable(doc, {
+             head: [['Ano', 'Total Ingressantes', 'Alunos Retidos']],
+@@ -118,8 +133,7 @@ export const exportarAlunos = (tipo, dados, cursos) => {
+     if (dados.length === 0) return alert("Nenhum dado para exportar!");
+ 
+     const dadosRicos = dados.map(aluno => {
+-        const limiteSemestres = [2, 4, 5].includes(Number(aluno.curso_id)) ? 10 : 8;
+-        const isRetido = !aluno.formado && Number(aluno.semestre_atual) > limiteSemestres;
++        const isRetido = isRetidoPeloTempo(aluno, cursos);
+         const situacao = aluno.formado ? "Formado" : isRetido ? "Retido" : "Fluxo regular";
+ 
+         return {
+diff --git a/frontend/src/utils/retencao.js b/frontend/src/utils/retencao.js
+new file mode 100644
+index 0000000..c19c4c0
+--- /dev/null
++++ b/frontend/src/utils/retencao.js
+@@ -0,0 +1,28 @@
++// Prazos da Resolução nº 14/CEPE/UFC: padrão = prazo do PPC; máximo = padrão + 50%.
++// CC e SI: 8 e 12 semestres. Engenharias (EA, EC, EM): 10 e 15 semestres.
++// O curso é identificado pela sigla, e não pelo id, porque o id depende
++// da ordem em que os cursos foram inseridos no banco.
++// Mantenha estes valores iguais aos de backend/app/infrastructure/repositories/aluno_repository.py.
++const SIGLAS_ENGENHARIAS = ["EA", "EC", "EM"];
++
++export function prazosDoCurso(cursoId, cursos = []) {
++    const curso = cursos.find((c) => String(c.id) === String(cursoId));
++    const engenharia = Boolean(curso && SIGLAS_ENGENHARIAS.includes(curso.sigla));
++    return engenharia ? { padrao: 10, maximo: 15 } : { padrao: 8, maximo: 12 };
++}
++
++// Indicadores da PROGRAD/UFC, como operacionalizados por Silva (2026), em grupos excludentes:
++// TR1 = acima do prazo padrão, sem ter passado do prazo máximo; TR2 = acima do prazo máximo.
++// Retido pelo tempo = TR1 ou TR2.
++export function classificarRetencao(aluno, cursos = []) {
++    if (aluno.formado) return null;
++    const { padrao, maximo } = prazosDoCurso(aluno.curso_id, cursos);
++    const semestre = Number(aluno.semestre_atual);
++    if (semestre > maximo) return "TR2";
++    if (semestre > padrao) return "TR1";
++    return null;
++}
++
++export function isRetidoPeloTempo(aluno, cursos = []) {
++    return classificarRetencao(aluno, cursos) !== null;
++}

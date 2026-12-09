@@ -23,6 +23,8 @@ export default function Dashboard() {
     total_alunos: 0,
     total_cursando: 0,
     total_retidos: 0,
+    total_retidos_tr1: 0,
+    total_retidos_tr2: 0,
     grafico: [],
     grafico_semestres: [],
     grafico_cursos: [],
@@ -49,19 +51,25 @@ export default function Dashboard() {
     carregarDashboard();
   }, [filtroCurso]);
 
-  const taxaRetencao = dados.total_cursando > 0
-    ? (
-      (dados.total_retidos / dados.total_cursando) * 100
-    ).toFixed(1)
+  // Taxas sobre os alunos matriculados (não formados), como na PROGRAD/UFC e em Silva (2026).
+  // TR1 e TR2 são grupos excludentes; juntos formam a retenção pelo tempo.
+  const percentualMatriculados = (n) => dados.total_cursando > 0
+    ? (((n || 0) / dados.total_cursando) * 100).toFixed(1)
     : "0.0";
+
+  const totalTR2 = dados.total_retidos_tr2 || 0;
+  const totalTR1 = dados.total_retidos_tr1 ?? Math.max((dados.total_retidos || 0) - totalTR2, 0);
+  const taxaRetencao = percentualMatriculados(dados.total_retidos);
+  const taxaTR1 = percentualMatriculados(totalTR1);
+  const taxaTR2 = percentualMatriculados(totalTR2);
 
   const gerarRelatorioDashboard = (tipo) => {
     const nomeCurso = filtroCurso ? cursos.find(c => String(c.id) === String(filtroCurso))?.nome : "Todos os Cursos (Visão Geral)";
-    exportarDashboard(tipo, dados, nomeCurso, taxaRetencao);
+    exportarDashboard(tipo, dados, nomeCurso, taxaRetencao, taxaTR1, taxaTR2);
   };
 
 
-  const cards = [
+    const cards = [
     {
       title: "Total de alunos",
       value: dados.total_alunos,
@@ -71,20 +79,35 @@ export default function Dashboard() {
       title: "Alunos matriculados",
       value: dados.total_cursando,
       icon: <GraduationCap size={18} />,
+      subtitle: "Não formados; base das taxas",
     },
     {
-      title: "Alunos retidos",
+      title: "Retidos pelo tempo",
       value: dados.total_retidos,
       icon: <AlertTriangle size={18} />,
-      subtitle: "Fora do tempo regular",
+      subtitle: "Acima do prazo padrão (TR1 + TR2)",
       highlightColorClass: "text-[#EF4444]",
     },
     {
-      title: "Taxa de retenção",
+      title: "Taxa de retenção pelo tempo",
       value: `${taxaRetencao}%`,
       icon: <TrendingDown size={18} />,
-      subtitle: "Entre os não formados",
+      subtitle: "TR1 + TR2, sobre os matriculados",
       highlightColorClass: "text-[#EF4444]",
+    },
+    {
+      title: "Taxa de retenção 1 (TR1)",
+      value: `${taxaTR1}%`,
+      icon: <TrendingDown size={18} />,
+      subtitle: `${totalTR1} alunos acima do prazo padrão, ainda no prazo máximo`,
+      highlightColorClass: "text-[#EF4444]",
+    },
+    {
+      title: "Taxa de retenção 2 (TR2)",
+      value: `${taxaTR2}%`,
+      icon: <AlertTriangle size={18} />,
+      subtitle: `${totalTR2} alunos acima do prazo máximo`,
+      highlightColorClass: "text-[#B91C1C]",
     },
   ];
 
@@ -103,10 +126,10 @@ export default function Dashboard() {
       </div>
 
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         {carregando ? (
           <>
-            <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
+            <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
           </>
         ) : (
           cards.map((card, idx) => (
