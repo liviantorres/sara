@@ -17,6 +17,7 @@ import DataTable from "../components/DataTable";
 import { useCursos } from "../hooks/useCursos";
 import { classificarRetencao, isRetidoPeloTempo } from "../utils/retencao";
 import { exportarAlunos } from "../utils/exportUtils";
+import { formatarNumero } from "../utils/formatacao";
 
 const LIMITE_PAGINA = 20;
 
@@ -225,14 +226,14 @@ export default function Students() {
                         className={`text-[#0B1B3F] font-semibold`}
                     >
                         {Number.isFinite(ira)
-                            ? ira.toFixed(2)
+                            ? formatarNumero(ira, 2)
                             : "—"}
                     </span>
                 );
             },
         },
         {
-            header: "Semestre",
+            header: "Semestre cursado",
             render: (aluno) => (
                 <span className="text-gray-700">
                     {aluno.semestre_atual != null
@@ -271,7 +272,7 @@ export default function Students() {
             },
         },
         {
-            header: "Ações",
+            header: "Perfil",
             headerClassName: "text-center",
             cellClassName: "text-center",
             render: (aluno) => (
@@ -282,11 +283,12 @@ export default function Students() {
                             `/sara/alunos/${aluno.matricula}`
                         )
                     }
-                    className="inline-flex cursor-pointer items-center justify-center rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#1D4ED8]"
-                    title="Visualizar perfil acadêmico"
-                    aria-label={`Visualizar aluno ${aluno.matricula}`}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:border-[#1D4ED8] hover:bg-blue-50 hover:text-[#1D4ED8]"
+                    title="Abrir o perfil acadêmico"
+                    aria-label={`Abrir o perfil do estudante ${aluno.matricula}`}
                 >
-                    <Eye size={17} />
+                    <Eye size={15} />
+                    Ver perfil
                 </button>
             ),
         },
@@ -309,20 +311,19 @@ export default function Students() {
         <div className="font-figtree">
             {/* Cabeçalho */}
             <PageHeader
-                tag="Base de Dados"
                 title="Estudantes"
                 description="Consulte os registros acadêmicos e acompanhe a situação dos estudantes."
                 stats={[
                     {
-                        label: "Total de estudantes",
+                        label: "Estudantes encontrados",
                         value: totalAlunos,
+                        info: "Quantidade de estudantes que atendem aos filtros aplicados abaixo. Sem filtros, é o total da base.",
                         icon: <Users size={16} />,
                     },
                     {
                         label: "IRA médio",
-                        value: Number(
-                            estatisticas.ira_medio
-                        ).toFixed(2),
+                        value: formatarNumero(estatisticas.ira_medio, 2),
+                        info: "Média do IRA (Índice de Rendimento Acadêmico) dos estudantes encontrados.",
                         icon: <TrendingUp size={16} />,
                     },
                 ]}

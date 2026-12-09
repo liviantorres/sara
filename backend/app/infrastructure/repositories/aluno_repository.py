@@ -212,10 +212,10 @@ class AlunoRepository:
                 })
         alunos_ativos = q_cursando.all()
         faixas_ira = {
-            "IRA < 5.0": {"faixa": "IRA < 5.0", "regulares": 0, "retidos": 0},
-            "5.0 a 6.9": {"faixa": "5.0 a 6.9", "regulares": 0, "retidos": 0},
-            "7.0 a 7.9": {"faixa": "7.0 a 7.9", "regulares": 0, "retidos": 0},
-            "IRA ≥ 8.0": {"faixa": "IRA ≥ 8.0", "regulares": 0, "retidos": 0},
+            "IRA < 5": {"faixa": "IRA < 5", "regulares": 0, "retidos": 0},
+            "5 ≤ IRA < 7": {"faixa": "5 ≤ IRA < 7", "regulares": 0, "retidos": 0},
+            "7 ≤ IRA < 8": {"faixa": "7 ≤ IRA < 8", "regulares": 0, "retidos": 0},
+            "IRA ≥ 8": {"faixa": "IRA ≥ 8", "regulares": 0, "retidos": 0},
         }
 
         for a in alunos_ativos:
@@ -224,13 +224,13 @@ class AlunoRepository:
             retido = (a.semestre_atual or 0) > limite_sem
 
             if ira_val < 5.0:
-                chave = "IRA < 5.0"
+                chave = "IRA < 5"
             elif ira_val < 7.0:
-                chave = "5.0 a 6.9"
+                chave = "5 ≤ IRA < 7"
             elif ira_val < 8.0:
-                chave = "7.0 a 7.9"
+                chave = "7 ≤ IRA < 8"
             else:
-                chave = "IRA ≥ 8.0"
+                chave = "IRA ≥ 8"
 
             if retido:
                 faixas_ira[chave]["retidos"] += 1

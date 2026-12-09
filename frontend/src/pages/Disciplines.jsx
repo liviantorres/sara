@@ -3,6 +3,7 @@ import PageHeader from "../components/PageHeader";
 import ExportGroup from "../components/ExportGroup";
 import CourseFilter from "../components/CourseFilter";
 import KPICard from "../components/KPICard";
+import { formatarNumero } from "../utils/formatacao";
 import { api } from "../services/api";
 import { AlertTriangle, BookOpen, TrendingDown } from "lucide-react";
 import {
@@ -59,6 +60,7 @@ export default function Disciplines() {
 
     const dadosGraficoBarras = materias.slice(0, 10).map((m) => ({
         codigo: m.codigo,
+        nome: m.nome || m.codigo,
         reprovacoes: m.reprovacoes,
         nomeCompleto: m.nome,
     }));
@@ -122,7 +124,7 @@ export default function Disciplines() {
             accessor: "reprovacoes",
         },
         {
-            header: "Nível de Criticidade",
+            header: "Prioridade",
             headerClassName: "text-center",
             cellClassName: "text-center",
             render: (row, index) => {
@@ -150,8 +152,7 @@ export default function Disciplines() {
     return (
         <div className="font-figtree">
             <PageHeader
-                tag="Mapeamento Acadêmico"
-                title="Disciplinas Gargalo"
+                title="Disciplinas"
                 description="Identifique os componentes curriculares com maior incidência histórica de reprovações e retenção."
             />
 
@@ -176,22 +177,26 @@ export default function Disciplines() {
                 ) : materias.length > 0 ? (
                     <>
                         <KPICard
-                            title="Disciplinas Mapeadas"
+                            title="Disciplinas com reprovação"
                             value={materias.length}
-                            subtitle="Com histórico de reprovação"
+                            subtitle="No histórico importado"
+                            info="Quantidade de disciplinas com pelo menos uma reprovação registrada, no curso selecionado ou em todos."
                             icon={<BookOpen size={17} />}
                         />
                         <KPICard
-                            title="Disciplina Mais Crítica (1º)"
+                            title="Disciplina com mais reprovações"
                             value={materias[0]?.nome}
-                            subtitle={`${materias[0]?.reprovacoes} reprovações`}
+                            valueClassName="text-[18px] leading-snug"
+                            subtitle={`${formatarNumero(materias[0]?.reprovacoes)} reprovações`}
+                            info="A disciplina em 1º lugar no ranking abaixo."
                             icon={<AlertTriangle size={17} />}
                             highlightColorClass="text-[#EF4444]"
                         />
                         <KPICard
-                            title="Impacto Acumulado"
-                            value={totalReprovacoes}
-                            subtitle="Total de reprovações"
+                            title="Total de reprovações"
+                            value={formatarNumero(totalReprovacoes)}
+                            subtitle="Somando todas as disciplinas"
+                            info="Soma de todas as reprovações registradas, em todas as disciplinas do filtro."
                             icon={<TrendingDown size={17} />}
                             highlightColorClass="text-[#EF4444]"
                         />
@@ -208,26 +213,33 @@ export default function Disciplines() {
                         <ChartContainer
                             title="Top 10 Disciplinas com Mais Reprovações"
                             subtitle="Componentes curriculares que mais impactam a retenção acadêmica."
-                            height={260}
+                            info="As 10 disciplinas com mais reprovações registradas, somando todos os alunos do filtro, formados ou não."
+                            height={360}
                         >
                             <BarChart
                                 data={dadosGraficoBarras}
-                                margin={{ top: 10, right: 10, left: -20, bottom: 5 }}
+                                layout="vertical"
+                                margin={{ top: 5, right: 25, left: 10, bottom: 5 }}
                             >
                                 <CartesianGrid
                                     strokeDasharray="3 3"
-                                    vertical={false}
+                                    horizontal={false}
                                     stroke="#E5E7EB"
                                 />
                                 <XAxis
-                                    dataKey="codigo"
+                                    type="number"
                                     stroke="#9CA3AF"
                                     tick={{ fontSize: 12 }}
-                                    tickMargin={10}
+                                    height={45}
+                                    label={{ value: "Nº de reprovações", position: "insideBottom", offset: 0, fill: "#6B7280", fontSize: 12 }}
                                 />
                                 <YAxis
+                                    dataKey="nome"
+                                    type="category"
                                     stroke="#9CA3AF"
-                                    tick={{ fontSize: 11 }}
+                                    width={210}
+                                    tickFormatter={(nome) => (String(nome).length > 30 ? `${String(nome).slice(0, 29)}…` : nome)}
+                                    tick={{ fontSize: 11, fontWeight: 600, fill: "#4B5563" }}
                                 />
                                 <Tooltip
                                     content={<CustomBarTooltip />}
@@ -241,8 +253,8 @@ export default function Disciplines() {
                                     name="Reprovações"
                                     dataKey="reprovacoes"
                                     fill="#EF4444"
-                                    radius={[4, 4, 0, 0]}
-                                    barSize={26}
+                                    radius={[0, 4, 4, 0]}
+                                    barSize={20}
                                 />
 
                             </BarChart>
@@ -257,6 +269,7 @@ export default function Disciplines() {
                         <ChartContainer
                             title="Concentração de Reprovações"
                             subtitle="Peso das 5 matérias mais críticas frente às demais."
+                            info="Parte das reprovações que está nas 5 primeiras disciplinas do ranking, comparada com a soma de todas as outras."
                             height={260}
                         >
                             <PieChart>
@@ -307,7 +320,7 @@ export default function Disciplines() {
                             Ranking Completo de Disciplinas
                         </h2>
                         <p className="mt-1 text-sm text-gray-500">
-                            Listagem ordenada pelo volume histórico de reprovações registradas.
+                            Ordenada pelo total de reprovações. Prioridade pela posição no ranking: 1º a 5º = Crítico; 6º a 15º = Atenção; demais = Moderado.
                         </p>
                     </div>
 
